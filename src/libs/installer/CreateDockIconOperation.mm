@@ -115,7 +115,9 @@ bool CreateDockIconOperation::performOperation()
         CFRelease(stringType);
         CFRelease(fileDataDict);
 
-        //
+        // Under certain conditions the application icon is duplicated in the dock
+        // restart the service to ensure its properly cleaned up
+        restartPreferenceService();
         restartDock();
     }
 
@@ -165,7 +167,9 @@ bool CreateDockIconOperation::undoOperation()
         CFPreferencesAppSynchronize(dockAppKey);
         CFRelease(newApps);
 
-        //
+        // Under certain conditions the application icon is duplicated in the dock
+        // restart the service to ensure its properly cleaned up
+        restartPreferenceService();
         restartDock();
     }
 
@@ -182,6 +186,24 @@ bool CreateDockIconOperation::testOperation()
 Operation *CreateDockIconOperation::clone() const
 {
     return new CreateDockIconOperation();
+}
+
+void CreateDockIconOperation::restartPreferenceService()
+{
+    NSTask *task = [[NSTask alloc] init];
+    task.executableURL = [NSURL fileURLWithPath:@"/usr/bin/killall"];
+
+    // Target only the current user's cfprefsd process
+    NSString *currentUser = NSUserName();
+    task.arguments = @[@"-u", currentUser, @"cfprefsd"];
+
+    // Suppress stdout/stderr output if desired
+    task.standardOutput = [NSFileHandle fileHandleWithNullDevice];
+    task.standardError = [NSFileHandle fileHandleWithNullDevice];
+    
+    [task launch];
+
+    [task waitUntilExit];
 }
 
 void CreateDockIconOperation::restartDock()

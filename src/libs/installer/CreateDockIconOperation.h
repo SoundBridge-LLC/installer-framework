@@ -51,6 +51,7 @@ public:
     Operation *clone() const;
 
 private:
+    void restartPreferenceService();
     void restartDock();
 };
 
